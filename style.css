@@ -426,6 +426,52 @@ dialog::backdrop {
 dialog .stack {
   margin-top: 18px;
 }
+.deck {
+  padding: 0 0 20px;
+  border-bottom: 1px solid #e0e4dd;
+}
+.deck select {
+  width: auto;
+  max-width: 100%;
+}
+.inline-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+}
+.inline-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: #145747;
+}
+.flash-face {
+  background: #f6f2e7;
+  border-radius: 16px;
+  text-align: center;
+  padding: 40px 14px;
+  margin-bottom: 18px;
+}
+#addForm > :empty:not(input),
+#batchStatus:empty {
+  display: none;
+}
+#addForm input,
+#addForm select,
+#addForm label,
+dialog .stack > * {
+  min-width: 0;
+  max-width: 100%;
+}
+#addForm details {
+  margin: 0;
+}
+#addForm details label {
+  margin-top: 10px;
+}
+#batch {
+  min-height: 150px;
+}
 .entry {
   padding: 16px 0;
   border-bottom: 1px solid #e0e4dd;

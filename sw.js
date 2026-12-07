@@ -1,11 +1,14 @@
 const prefix = "tempo-languages-" + self.registration.scope + "-",
-  version = prefix + "1";
+  version = prefix + "2";
 const files = [
   "./",
   "index.html",
   "style.css",
   "app.js",
   "course.js",
+  "lex-en.js",
+  "lex-de.js",
+  "vocabulary.js",
   "lake.webp",
   "icon.svg",
   "icon192.png",
@@ -22,7 +25,16 @@ self.addEventListener("install", (e) =>
   e.waitUntil(
     caches
       .open(version)
-      .then((c) => c.addAll(files))
+      .then((c) =>
+        c.addAll(
+          files.map(
+            (path) =>
+              new Request(new URL(path, self.registration.scope), {
+                cache: "reload",
+              }),
+          ),
+        ),
+      )
       .then(() => self.skipWaiting()),
   ),
 );

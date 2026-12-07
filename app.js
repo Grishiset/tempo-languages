@@ -306,7 +306,7 @@ function book() {
       all: "Все карточки",
       due: "К повторению",
       saved: "Избранное",
-      own: "Мои фразы",
+      own: "Мои слова",
       seen: "В работе",
     })
       .map(
@@ -339,7 +339,7 @@ function list() {
         .includes(query.trim().toLowerCase()),
   );
   $("#list").innerHTML = xs.length
-    ? btn("set", "Тренировать подборку · " + xs.length, "outline") +
+    ? deckControls(xs.length) +
       xs
         .map(
           (x) =>
@@ -349,7 +349,9 @@ function list() {
             esc(x.word) +
             "</b> · " +
             esc(x.meaning) +
-            '<details><summary class="small">Пример</summary><p>' +
+            '<details><summary class="small">' +
+            (x.id.startsWith("u") ? "Открыть или изменить" : "Пример") +
+            "</summary><p>" +
             esc(x.text) +
             "</p>" +
             esc(x.ru) +
@@ -357,6 +359,9 @@ function list() {
             esc(x.tip) +
             "</p>" +
             btn("one:" + x.id, "Разобрать фразу", "outline") +
+            (x.id.startsWith("u")
+              ? btn("edit:" + x.id, "Изменить", "outline")
+              : "") +
             "</details><small>" +
             (due(x)
               ? "Пора повторить"
@@ -469,9 +474,9 @@ function ordered(kind, items = all()) {
     );
 }
 let pending;
-function start(mode, ids, approved = false) {
+function start(mode, ids, approved = false, reverse = false) {
   if (session() && !approved) {
-    pending = () => start(mode, ids, true);
+    pending = () => start(mode, ids, true, reverse);
     modal(
       "Начать новое занятие?",
       '<p>Текущий план заменится. Все выполненные упражнения останутся в прогрессе.</p><div class="line">' +
@@ -506,6 +511,7 @@ function start(mode, ids, approved = false) {
   if (!queue.length) return;
   db.sessions[lang()] = {
     queue,
+    reverse,
     mode,
     pos: 0,
     done: 0,
@@ -711,23 +717,30 @@ function lesson() {
       advance +
       "</div>";
   } else {
+    const question = s.reverse
+      ? "Как это переводится?"
+      : lang() === "en"
+        ? "Как это сказать по-английски?"
+        : "Как это сказать по-немецки?";
     content =
-      "<h2>Как это сказать " +
-      (lang() === "en" ? "по-английски" : "по-немецки") +
-      '?</h2><div class="phrase">' +
-      esc(x.meaning) +
-      '</div><p class="muted">Вспомните выражение вслух и придумайте с ним свою фразу.</p>';
+      "<h2>" +
+      question +
+      '</h2><div class="flash-face phrase" lang="' +
+      (s.reverse ? lang() : "ru") +
+      '">' +
+      esc(s.reverse ? x.word : x.meaning) +
+      "</div>";
     if (!shown) content += btn("show", "Показать ответ", "primary");
     else
       content +=
         '<div class="answer"><strong lang="' +
-        lang() +
+        (s.reverse ? "ru" : lang()) +
         '">' +
-        esc(x.word) +
-        "</strong><p>" +
-        esc(x.text) +
-        "</p>" +
-        esc(x.ru) +
+        esc(s.reverse ? x.meaning : x.word) +
+        "</strong>" +
+        (x.text === x.word && x.ru === x.meaning
+          ? ""
+          : "<p>" + esc(x.text) + "</p>" + esc(x.ru)) +
         "</div>" +
         controls(x) +
         '<h3>Как вспомнилось?</h3><div class="line">' +
@@ -1014,31 +1027,6 @@ document.addEventListener("change", async (e) => {
     t.value = "";
   }
 });
-document.addEventListener("submit", (e) => {
-  if (e.target.id !== "addForm") return;
-  e.preventDefault();
-  let f = new FormData(e.target),
-    v = (k) => f.get(k).trim(),
-    word = v("word"),
-    meaning = v("meaning");
-  if (!word || !meaning) {
-    toast("Введите фразу и перевод.");
-    return;
-  }
-  db.own.unshift({
-    id: "u" + Date.now().toString(36),
-    lang: lang(),
-    word,
-    meaning,
-    text: v("text") || word,
-    ru: v("ru") || meaning,
-    tip: "Выделите голосом главное слово. Сравните длину гласных и паузы.",
-  });
-  filter = "own";
-  query = "";
-  save();
-  go("book");
-});
 document.addEventListener("click", (e) => {
   let b = e.target.closest("[data-a]");
   if (!b) return;
@@ -1116,10 +1104,7 @@ document.addEventListener("click", (e) => {
       start("one", [v]);
       break;
     case "set":
-      start(
-        "set",
-        [...document.querySelectorAll(".entry")].map((x) => x.dataset.id),
-      );
+      startDeck();
       break;
     case "next":
       next(v);
@@ -1153,12 +1138,13 @@ document.addEventListener("click", (e) => {
       settings();
       break;
     case "add":
-      modal(
-        "Своя карточка",
-        '<form id="addForm" class="stack"><small>' +
-          names[lang()] +
-          '</small><label>Слово или выражение<input required maxlength="200" name="word"></label><label>Перевод<input required maxlength="200" name="meaning"></label><label>Пример, если есть<input maxlength="400" name="text"></label><label>Перевод примера<input maxlength="400" name="ru"></label><button class="primary">Добавить в словарь</button></form>',
-      );
+      openWord();
+      break;
+    case "edit":
+      openWord(find(v));
+      break;
+    case "bulk":
+      openBulk();
       break;
     case "export": {
       let link = document.createElement("a");
